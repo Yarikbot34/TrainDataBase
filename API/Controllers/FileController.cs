@@ -14,11 +14,13 @@ public class InputFileController : ControllerBase
 {
     private readonly IFileWorker _fileWorker;
     private readonly ITrainService _trainService;
+    private readonly IConfigWorker _configWorker;
     
-    public InputFileController(IFileWorker fileWorker, ITrainService trainService)
+    public InputFileController(IFileWorker fileWorker, ITrainService trainService, IConfigWorker configWorker)
     {
         _fileWorker = fileWorker;
         _trainService = trainService;
+        _configWorker = configWorker;
     }
     
     [HttpPost("input")]
@@ -82,6 +84,52 @@ public class InputFileController : ControllerBase
             {
                 return BadRequest(e.Message);
             }
+        }
+    }
+
+    [HttpGet("stationList")]
+    public async Task<IActionResult> DownloadStationList()
+    {
+        using var buffer = new MemoryStream();
+        try
+        {
+            await _configWorker.CreateStationsJson(buffer);
+            return File(buffer.ToArray(), "application/json", "stations.tdbl");
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+    [HttpPost("importStations")]
+    [Consumes("multipart/form-data")]
+    public async Task<IActionResult> ImportStations([FromForm] IFormFile? file)
+    {
+        if (file is null || file.Length == 0)
+            return BadRequest("Необходимо загрузить файл.");
+
+        if (!string.Equals(Path.GetExtension(file.FileName), ".conf", StringComparison.OrdinalIgnoreCase))
+            return BadRequest("Поддерживаются только файлы с расширением .conf.");
+
+        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.conf");
+        try
+        {
+            await using (var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write))
+                await file.CopyToAsync(output);
+
+            await using var input = new FileStream(path, FileMode.Open, FileAccess.Read);
+            await _configWorker.GetStationsFromJson(input);
+            return Ok();
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        finally
+        {
+            if (System.IO.File.Exists(path))
+                System.IO.File.Delete(path);
         }
     }
     

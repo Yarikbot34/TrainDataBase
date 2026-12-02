@@ -31,6 +31,7 @@ builder.Services.AddScoped<IMapCellRepo, MapCellRepo>();
 builder.Services.AddScoped<ITransactionRepo, TransactionRepo>();
 
 builder.Services.AddScoped<IFileWorker, FileWorkerService>();
+builder.Services.AddScoped<IConfigWorker, ConfigWorker>();
 
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<ITransactionsService, TransactionsService>();
