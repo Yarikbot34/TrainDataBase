@@ -5,6 +5,7 @@ using DB;
 using DB.Repositories;
 using Domain.DTO;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Hybrid;
 
 namespace Services;
 
@@ -13,12 +14,14 @@ public class TrainService : ITrainService
     private readonly ITrainRepo _trainRepo;
     private readonly ITransactionRepo _transactionRepo;
     private readonly IUserRepo _userRepo;
+    private readonly HybridCache _cache;
     
-    public TrainService(ITrainRepo trainRepo, ITransactionRepo transactionRepo, IUserRepo userRepo)
+    public TrainService(ITrainRepo trainRepo, ITransactionRepo transactionRepo, IUserRepo userRepo, HybridCache cache)
     {
         _trainRepo = trainRepo;
         _transactionRepo = transactionRepo;
         _userRepo = userRepo;
+        _cache = cache;
     }
     
     public async Task<TrainsWithSummDto> GetTrainsAsync()
@@ -109,6 +112,7 @@ public class TrainService : ITrainService
                     note.Description = $"Добавлено/Отредактировано описание для поезда {dto.Number} в {dto.Month}.{dto.Year}";
                     note.UnitsGet = 1;
                     await _transactionRepo.WriteNewTransactionAsync(note);
+                    await _cache.RemoveByTagAsync("data");
                 }
             }
 
