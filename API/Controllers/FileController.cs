@@ -109,10 +109,10 @@ public class InputFileController : ControllerBase
         if (file is null || file.Length == 0)
             return BadRequest("Необходимо загрузить файл.");
 
-        if (!string.Equals(Path.GetExtension(file.FileName), ".conf", StringComparison.OrdinalIgnoreCase))
-            return BadRequest("Поддерживаются только файлы с расширением .conf.");
+        if (!string.Equals(Path.GetExtension(file.FileName), ".tdbl", StringComparison.OrdinalIgnoreCase))
+            return BadRequest("Поддерживаются только файлы с расширением .tdbl.");
 
-        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.conf");
+        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.tdbl");
         try
         {
             await using (var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write))
