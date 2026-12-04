@@ -53,46 +53,44 @@ public class RouteRepo : IRouteRepo
 
     public async Task<List<Route>> GetRoutesByFilterAsync(RouteFilterDto filter, bool includeTrains = false)
     {
-        var routeList = new List<Route>().AsQueryable();
-        if (includeTrains || 
-            filter.stationFrom is not null || 
-            filter.stationTo is not null)
+        var query = ldb.Routes.AsQueryable();
+        if (includeTrains)
         {
-            var routeListRaw = await GetAllRoutesWithTrainsAsync();
-            routeList = routeListRaw.AsQueryable();
+            query = query.Include(r => r.Trains).ThenInclude(t => t.StationFrom)
+                .Include(r => r.Trains).ThenInclude(t => t.StationTo)
+                .Include(r => r.Trains).ThenInclude(t => t.StationMiddle);
         }
-        else
-        {
-            var routeListRaw = await GetAllRoutesAsync();
-            routeList = routeListRaw.AsQueryable();
-        }
-        
-        var answ = ApplyFilter(filter, routeList);  
-        
-        return answ.ToList();
 
-        IQueryable<Route> ApplyFilter(RouteFilterDto filter, IQueryable<Route> query)
+        if (filter.numbers is { Count: > 0 })
         {
-            if (filter.period is not null)
-            {
-                query = query.Where(r => filter.period
-                    .Any(p => p.Months.Contains(r.Month) && p.Year == r.Year));
-            }
-            if (filter.number != null) query = query.Where(r => r.RouteNumber.Contains(filter.number.Trim()));
-            
-            if (filter.stationFrom != null)
-            {
-                query = query.Where(r => r.Trains.Any(t => 
-                    t.StationFrom.Name == filter.stationFrom));
-            }
-
-            if (filter.stationTo != null)
-            {
-                query = query.Where(r => r.Trains.Any(t => 
-                    t.StationTo.Name == filter.stationTo));
-            }
-            return query;
+            var numbers = Normalize(filter.numbers);
+            query = query.Where(r => numbers.Contains(r.RouteNumber));
         }
+
+        if (filter.StationsFrom is { Count: > 0 })
+        {
+            var stations = Normalize(filter.StationsFrom);
+            query = query.Where(r => r.Trains.Any(t => stations.Contains(t.StationFrom.Name)));
+        }
+
+        if (filter.StationsTo is { Count: > 0 })
+        {
+            var stations = Normalize(filter.StationsTo);
+            query = query.Where(r => r.Trains.Any(t => stations.Contains(t.StationTo.Name)));
+        }
+
+        var routes = await query.ToListAsync();
+        if (filter.period is { Count: > 0 })
+        {
+            routes = routes.Where(r => filter.period.Any(p =>
+                p.Year == r.Year && p.Months.Contains(r.Month))).ToList();
+        }
+
+        return routes;
+
+        static List<string> Normalize(List<string> values) =>
+            values.Where(value => !string.IsNullOrWhiteSpace(value))
+                .Select(value => value.Trim()).ToList();
     }
 
     public async Task<List<Route>> GetRoutesByYearListAsync(List<int> years, bool includeTrains = false)
