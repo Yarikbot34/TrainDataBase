@@ -23,7 +23,8 @@ public class RouteService : IRouteService
         
         var asnw = await _cache.GetOrCreateAsync(
             key,
-            async ct => await BuildRoutesWithSumm());
+            async ct => await BuildRoutesWithSumm(),
+            tags: new []{"data"});
         
         return asnw;
 
